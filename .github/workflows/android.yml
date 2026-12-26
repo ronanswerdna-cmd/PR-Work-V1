@@ -1,4 +1,4 @@
-﻿
+
 name: PR WORK ANDROID V0.1.0
 
 on:
@@ -37,8 +37,11 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Accept Android SDK licenses
+        run: yes | sdkmanager --licenses
+
+      - name: Install Android SDK packages
+        run: sdkmanager --install "platform-tools" "platforms;android-37"
 
       - name: Sync Capacitor
         run: pnpm exec cap sync android
@@ -56,4 +59,3 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
-
