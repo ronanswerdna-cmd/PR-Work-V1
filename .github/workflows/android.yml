@@ -1,4 +1,4 @@
-
+﻿
 name: PR WORK ANDROID V0.1.0
 
 on:
@@ -23,7 +23,7 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 12.30.1
+          version: 12.3.4
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -56,3 +56,4 @@ jobs:
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
