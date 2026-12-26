@@ -7,120 +7,81 @@ on:
     branches:
       - main
 
-permissions:
-  contents: read
-
 jobs:
   build-android:
-    name: Build PR WORK Android APK
     runs-on: ubuntu-latest
-    timeout-minutes: 45
 
     steps:
-      # 1. Récupération du projet
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Installation de Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: pnpm
 
-      # 3. Installation de pnpm
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
           version: 12.3.4
 
-      # 4. Installation des dépendances
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # 5. Compilation de l'application web
       - name: Build web application
         run: pnpm build
 
-      # 6. Installation de Java
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
-          cache: gradle
 
-      # 7. Localisation du SDK Android
       - name: Locate Android SDK
         shell: bash
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
 
           if [ ! -d "$SDK_ROOT" ]; then
-            echo "::error::Android SDK introuvable : $SDK_ROOT"
+            echo "Android SDK introuvable : $SDK_ROOT"
             exit 1
           fi
 
           SDKMANAGER="$(find "$SDK_ROOT" -type f -name sdkmanager -print -quit)"
 
           if [ -z "$SDKMANAGER" ]; then
-            echo "::error::sdkmanager introuvable"
+            echo "sdkmanager introuvable dans $SDK_ROOT"
             exit 1
           fi
-
-          SDKMANAGER_DIR="$(dirname "$SDKMANAGER")"
 
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
-          echo "$SDKMANAGER_DIR" >> "$GITHUB_PATH"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
 
-          echo "SDK Android : $SDK_ROOT"
-          echo "SDK Manager : $SDKMANAGER"
+          echo "Android SDK trouvé : $SDK_ROOT"
+          echo "SDK Manager trouvé : $SDKMANAGER"
 
-      # 8. Acceptation des licences Android
       - name: Accept Android SDK licenses
         shell: bash
-        run: |
-          set +o pipefail
-          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses
-          set -o pipefail
+        run: sdkmanager --licenses < <(yes)
 
-      # 9. Installation des composants Android
       - name: Install Android SDK packages
-        shell: bash
-        run: |
-          sdkmanager --sdk_root="$ANDROID_HOME" --install \
-            "platform-tools" \
-            "platforms;android-37"
+        run: sdkmanager --install "platform-tools" "platforms;android-37.0"
 
-      # 10. Synchronisation Capacitor
       - name: Sync Capacitor
         run: pnpm exec cap sync android
 
-      # 11. Vérification du Gradle Wrapper
-      - name: Prepare Gradle
-        run: chmod +x android/gradlew
-
-      # 12. Compilation APK
       - name: Build APK
-        working-directory: android
-        run: ./gradlew assembleDebug --stacktrace --warning-mode all
-
-      # 13. Vérification de l'APK
-      - name: Verify APK
-        shell: bash
         run: |
-          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleDebug --stacktrace
 
-          if [ ! -f "$APK" ]; then
-            echo "::error::APK introuvable : $APK"
-            exit 1
-          fi
+      - name: Verify APK
+        run: |
+          test -f android/app/build/outputs/apk/debug/app-debug.apk
 
-          ls -lh "$APK"
-
-      # 14. Publication de l'APK
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
